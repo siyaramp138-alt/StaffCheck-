@@ -1,0 +1,563 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 120 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    // Enforces email_verified == true to defeat Email Spoofing attacks
+    function isVerifiedEmployeeEmail(email) {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email is string &&
+             email is string &&
+             email.size() >= 5 &&
+             request.auth.token.email.lower() == email;
+    }
+
+    function isValidLat(v) {
+      return v is number && v >= -90 && v <= 90;
+    }
+
+    function isValidLng(v) {
+      return v is number && v >= -180 && v <= 180;
+    }
+
+    function isAppOwner() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email is string &&
+             request.auth.token.email.lower() == 'siyaramp138@gmail.com';
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string &&
+             url.size() >= 12 &&
+             url.size() <= 500 &&
+             url.matches('^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$');
+    }
+
+    function isValidUpiId(upi) {
+      return upi is string &&
+             upi.size() >= 5 &&
+             upi.size() <= 100 &&
+             upi.matches('^[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9]{2,32}$');
+    }
+
+    function isValidPlanPrice(p) {
+      return p is number && p >= 1 && p <= 10000000;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidEmployee(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 24 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 60 &&
+             data.department is string && data.department.size() >= 1 && data.department.size() <= 40 &&
+             data.shiftStart is string && data.shiftStart.size() >= 4 && data.shiftStart.size() <= 10 &&
+             data.shiftEnd is string && data.shiftEnd.size() >= 4 && data.shiftEnd.size() <= 10 &&
+             (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+             (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 24)) &&
+             (!('monthlySalary' in data) || data.monthlySalary == null || (data.monthlySalary is number && data.monthlySalary >= 0 && data.monthlySalary <= 100000000)) &&
+             (!('salaryBasis' in data) || data.salaryBasis == null || data.salaryBasis in ['WEEKLY_7', 'BIWEEKLY_15', 'MONTHLY_30']) &&
+             (!('salaryAmount' in data) || data.salaryAmount == null || (data.salaryAmount is number && data.salaryAmount >= 0 && data.salaryAmount <= 100000000)) &&
+             (!('standardDailyHours' in data) || data.standardDailyHours == null || (data.standardDailyHours is number && data.standardDailyHours >= 1 && data.standardDailyHours <= 24)) &&
+             (!('overtimeRateMultiplier' in data) || data.overtimeRateMultiplier == null || (data.overtimeRateMultiplier is number && data.overtimeRateMultiplier >= 0.5 && data.overtimeRateMultiplier <= 5)) &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOfficeSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 60 &&
+             data.officeLabel is string && data.officeLabel.size() >= 1 && data.officeLabel.size() <= 160 &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             data.radiusMeters is int && data.radiusMeters >= 50 && data.radiusMeters <= 10000 &&
+             data.requireWithinRadius is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEmployeeLink(data) {
+      return data.managerId is string &&
+             data.managerId == request.auth.uid &&
+             isValidId(data.employeeId) &&
+             isValidEmail(data.employeeEmail) &&
+             data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 24 &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 80 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 60 &&
+             data.department is string && data.department.size() >= 1 && data.department.size() <= 40 &&
+             data.shiftStart is string && data.shiftStart.size() >= 4 && data.shiftStart.size() <= 10 &&
+             data.shiftEnd is string && data.shiftEnd.size() >= 4 && data.shiftEnd.size() <= 10 &&
+             (!('standardDailyHours' in data) || data.standardDailyHours == null || (data.standardDailyHours is number && data.standardDailyHours >= 1 && data.standardDailyHours <= 24)) &&
+             data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 60 &&
+             (!('officeLabel' in data) || data.officeLabel == null || (data.officeLabel is string && data.officeLabel.size() <= 160)) &&
+             (!('officeLatitude' in data) || data.officeLatitude == null || isValidLat(data.officeLatitude)) &&
+             (!('officeLongitude' in data) || data.officeLongitude == null || isValidLng(data.officeLongitude)) &&
+             (!('officeRadiusMeters' in data) || data.officeRadiusMeters == null || (data.officeRadiusMeters is int && data.officeRadiusMeters >= 50 && data.officeRadiusMeters <= 10000)) &&
+             data.requireWithinRadius is bool &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAttendanceRecord(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.employeeId) &&
+             (!('employeeEmail' in data) || data.employeeEmail == null || isValidEmail(data.employeeEmail)) &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 80 &&
+             data.employeeDepartment is string && data.employeeDepartment.size() >= 1 && data.employeeDepartment.size() <= 40 &&
+             data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$') &&
+             data.dateKey.matches('^' + data.monthKey + '-[0-9]{2}$') &&
+             data.status in ['PRESENT', 'LATE', 'HALF_DAY', 'ABSENT', 'LEAVE'] &&
+             (!('checkInMinutes' in data) || data.checkInMinutes == null || (data.checkInMinutes is int && data.checkInMinutes >= 0 && data.checkInMinutes <= 1439)) &&
+             (!('checkOutMinutes' in data) || data.checkOutMinutes == null || (data.checkOutMinutes is int && data.checkOutMinutes >= 0 && data.checkOutMinutes <= 1439)) &&
+             (!('checkInLatitude' in data) || data.checkInLatitude == null || isValidLat(data.checkInLatitude)) &&
+             (!('checkInLongitude' in data) || data.checkInLongitude == null || isValidLng(data.checkInLongitude)) &&
+             (!('checkInAddress' in data) || data.checkInAddress == null || (data.checkInAddress is string && data.checkInAddress.size() <= 160)) &&
+             (!('checkInDistanceMeters' in data) || data.checkInDistanceMeters == null || (data.checkInDistanceMeters is int && data.checkInDistanceMeters >= 0 && data.checkInDistanceMeters <= 50000000)) &&
+             (!('withinOfficeRadius' in data) || data.withinOfficeRadius == null || data.withinOfficeRadius is bool) &&
+             (!('checkInPhotoBase64' in data) || data.checkInPhotoBase64 == null || (data.checkInPhotoBase64 is string && data.checkInPhotoBase64.size() <= 65000)) &&
+             (!('checkOutLatitude' in data) || data.checkOutLatitude == null || isValidLat(data.checkOutLatitude)) &&
+             (!('checkOutLongitude' in data) || data.checkOutLongitude == null || isValidLng(data.checkOutLongitude)) &&
+             (!('checkOutAddress' in data) || data.checkOutAddress == null || (data.checkOutAddress is string && data.checkOutAddress.size() <= 160)) &&
+             (!('checkOutDistanceMeters' in data) || data.checkOutDistanceMeters == null || (data.checkOutDistanceMeters is int && data.checkOutDistanceMeters >= 0 && data.checkOutDistanceMeters <= 50000000)) &&
+             (!('checkOutPhotoBase64' in data) || data.checkOutPhotoBase64 == null || (data.checkOutPhotoBase64 is string && data.checkOutPhotoBase64.size() <= 65000)) &&
+             (!('markedByRole' in data) || data.markedByRole == null || data.markedByRole in ['MANAGER', 'EMPLOYEE']) &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 240)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPayrollRecord(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             isValidId(data.employeeId) &&
+             data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 24 &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 80 &&
+             data.employeeDepartment is string && data.employeeDepartment.size() >= 1 && data.employeeDepartment.size() <= 40 &&
+             data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$') &&
+             (!('periodType' in data) || data.periodType == null || data.periodType in ['WEEKLY', 'BIWEEKLY_15', 'MONTHLY']) &&
+             (!('periodKey' in data) || data.periodKey == null || (data.periodKey is string && data.periodKey.size() >= 7 && data.periodKey.size() <= 16 && data.periodKey.matches('^([0-9]{4}-[0-9]{2}(_H[12])?|W_[0-9]{4}-[0-9]{2}-[0-9]{2})$'))) &&
+             (!('periodDays' in data) || data.periodDays == null || (data.periodDays is int && data.periodDays >= 1 && data.periodDays <= 31)) &&
+             (!('startDateKey' in data) || data.startDateKey == null || (data.startDateKey is string && data.startDateKey.size() == 10 && data.startDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+             (!('endDateKey' in data) || data.endDateKey == null || (data.endDateKey is string && data.endDateKey.size() == 10 && data.endDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+             data.daysInMonth is int && data.daysInMonth >= 28 && data.daysInMonth <= 31 &&
+             data.monthlySalary is number && data.monthlySalary >= 0 && data.monthlySalary <= 100000000 &&
+             data.paidDays is number && data.paidDays >= 0 && data.paidDays <= 31 &&
+             data.unpaidDays is number && data.unpaidDays >= 0 && data.unpaidDays <= 31 &&
+             data.attendanceEarned is number && data.attendanceEarned >= 0 && data.attendanceEarned <= 100000000 &&
+             data.overtimeBonus is number && data.overtimeBonus >= 0 && data.overtimeBonus <= 100000000 &&
+             data.advanceDeduction is number && data.advanceDeduction >= 0 && data.advanceDeduction <= 100000000 &&
+             data.netPayable is number && data.netPayable >= 0 && data.netPayable <= 200000000 &&
+             data.status in ['PENDING', 'PAID'] &&
+             (!('paymentMode' in data) || data.paymentMode == null || data.paymentMode in ['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE']) &&
+             (!('paidDateKey' in data) || data.paidDateKey == null || (data.paidDateKey is string && data.paidDateKey.size() == 10 && data.paidDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 240)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubscriptionPlanConfig(data) {
+      return data.updatedBy is string &&
+             data.updatedBy == request.auth.uid &&
+             data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 60 &&
+             isValidPlanPrice(data.monthlyPrice) &&
+             (!('quarterlyPrice' in data) || data.quarterlyPrice == null || isValidPlanPrice(data.quarterlyPrice)) &&
+             isValidPlanPrice(data.yearlyPrice) &&
+             (!('threeYearPrice' in data) || data.threeYearPrice == null || isValidPlanPrice(data.threeYearPrice)) &&
+             (!('defaultPaymentLink' in data) || data.defaultPaymentLink == null || isValidHttpsUrl(data.defaultPaymentLink)) &&
+             (!('monthlyPaymentLink' in data) || data.monthlyPaymentLink == null || isValidHttpsUrl(data.monthlyPaymentLink)) &&
+             (!('quarterlyPaymentLink' in data) || data.quarterlyPaymentLink == null || isValidHttpsUrl(data.quarterlyPaymentLink)) &&
+             (!('yearlyPaymentLink' in data) || data.yearlyPaymentLink == null || isValidHttpsUrl(data.yearlyPaymentLink)) &&
+             (!('threeYearPaymentLink' in data) || data.threeYearPaymentLink == null || isValidHttpsUrl(data.threeYearPaymentLink)) &&
+             (!('upiId' in data) || data.upiId == null || isValidUpiId(data.upiId)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkspaceSubscription(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.activePlanTier in ['FREE', 'DEMO_7D', 'MONTHLY_1M', 'QUARTERLY_3M', 'YEARLY_1Y', 'THREE_YEAR_3Y'] &&
+             data.paymentStatus in ['TRIAL', 'PENDING_VERIFICATION', 'ACTIVE'] &&
+             (!('paymentReference' in data) || data.paymentReference == null || (data.paymentReference is string && data.paymentReference.size() <= 120)) &&
+             (!('paidAmount' in data) || data.paidAmount == null || (data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 10000000)) &&
+             (!('activatedDateKey' in data) || data.activatedDateKey == null || (data.activatedDateKey is string && data.activatedDateKey.size() == 10 && data.activatedDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+             (!('expiresDateKey' in data) || data.expiresDateKey == null || (data.expiresDateKey is string && data.expiresDateKey.size() == 10 && data.expiresDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+             (!('merchantName' in data) || data.merchantName == null || (data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 60)) &&
+             (!('monthlyPrice' in data) || data.monthlyPrice == null || isValidPlanPrice(data.monthlyPrice)) &&
+             (!('quarterlyPrice' in data) || data.quarterlyPrice == null || isValidPlanPrice(data.quarterlyPrice)) &&
+             (!('yearlyPrice' in data) || data.yearlyPrice == null || isValidPlanPrice(data.yearlyPrice)) &&
+             (!('threeYearPrice' in data) || data.threeYearPrice == null || isValidPlanPrice(data.threeYearPrice)) &&
+             (!('defaultPaymentLink' in data) || data.defaultPaymentLink == null || isValidHttpsUrl(data.defaultPaymentLink)) &&
+             (!('monthlyPaymentLink' in data) || data.monthlyPaymentLink == null || isValidHttpsUrl(data.monthlyPaymentLink)) &&
+             (!('quarterlyPaymentLink' in data) || data.quarterlyPaymentLink == null || isValidHttpsUrl(data.quarterlyPaymentLink)) &&
+             (!('yearlyPaymentLink' in data) || data.yearlyPaymentLink == null || isValidHttpsUrl(data.yearlyPaymentLink)) &&
+             (!('threeYearPaymentLink' in data) || data.threeYearPaymentLink == null || isValidHttpsUrl(data.threeYearPaymentLink)) &&
+             (!('upiId' in data) || data.upiId == null || isValidUpiId(data.upiId)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Helper verifying that an employee doc exists, is active, and matches caller's verified Gmail
+    function isLinkedActiveEmployee(userId, employeeId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/employees/$(employeeId)) &&
+             get(/databases/$(database)/documents/users/$(userId)/employees/$(employeeId)).data.active == true &&
+             isVerifiedEmployeeEmail(get(/databases/$(database)/documents/users/$(userId)/employees/$(employeeId)).data.email);
+    }
+
+    match /users/{userId}/employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(employeeId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'employeeCode', 'fullName', 'role',
+                         'department', 'shiftStart', 'shiftEnd', 'active',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'employeeCode', 'fullName', 'role',
+                         'department', 'shiftStart', 'shiftEnd', 'email', 'phone',
+                         'monthlySalary', 'salaryBasis', 'salaryAmount',
+                         'standardDailyHours', 'overtimeRateMultiplier',
+                         'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEmployee(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(employeeId) &&
+                       isValidEmployee(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'employeeCode', 'fullName', 'role', 'department',
+                           'shiftStart', 'shiftEnd', 'email', 'phone',
+                           'monthlySalary', 'salaryBasis', 'salaryAmount',
+                           'standardDailyHours', 'overtimeRateMultiplier',
+                           'active', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(employeeId);
+    }
+
+    match /users/{userId}/office_settings/{settingId} {
+      allow get: if isValidId(settingId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'workspaceName', 'officeLabel',
+                         'latitude', 'longitude', 'radiusMeters', 'requireWithinRadius',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'workspaceName', 'officeLabel',
+                         'latitude', 'longitude', 'radiusMeters', 'requireWithinRadius',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidOfficeSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       isValidOfficeSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'workspaceName', 'officeLabel', 'latitude', 'longitude',
+                         'radiusMeters', 'requireWithinRadius', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(settingId);
+    }
+
+    match /employee_links/{linkId} {
+      allow get: if isValidId(linkId) && (
+        isOwner(existing().managerId) ||
+        isVerifiedEmployeeEmail(existing().employeeEmail)
+      );
+      allow list: if isSignedIn() && (
+        resource.data.managerId == request.auth.uid ||
+        isVerifiedEmployeeEmail(resource.data.employeeEmail)
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(linkId) &&
+                       incoming().keys().hasAll([
+                         'managerId', 'employeeId', 'employeeEmail', 'employeeCode',
+                         'employeeName', 'role', 'department', 'shiftStart', 'shiftEnd',
+                         'workspaceName', 'requireWithinRadius', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'managerId', 'employeeId', 'employeeEmail', 'employeeCode',
+                         'employeeName', 'role', 'department', 'shiftStart', 'shiftEnd',
+                         'standardDailyHours', 'workspaceName', 'officeLabel', 'officeLatitude',
+                         'officeLongitude', 'officeRadiusMeters', 'requireWithinRadius',
+                         'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEmployeeLink(incoming()) &&
+                       linkId == incoming().managerId + '_' + incoming().employeeId &&
+                       exists(/databases/$(database)/documents/users/$(request.auth.uid)/employees/$(incoming().employeeId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(linkId) &&
+                       isValidEmployeeLink(incoming()) &&
+                       existing().managerId == request.auth.uid &&
+                       incoming().managerId == existing().managerId &&
+                       incoming().employeeId == existing().employeeId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'employeeEmail', 'employeeCode', 'employeeName', 'role', 'department',
+                           'shiftStart', 'shiftEnd', 'standardDailyHours', 'workspaceName', 'officeLabel',
+                           'officeLatitude', 'officeLongitude', 'officeRadiusMeters',
+                           'requireWithinRadius', 'active', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'workspaceName', 'officeLabel', 'officeLatitude', 'officeLongitude',
+                           'officeRadiusMeters', 'requireWithinRadius', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(linkId) && existing().managerId == request.auth.uid;
+    }
+
+    match /users/{userId}/attendance_records/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isOwner(userId) ||
+        isVerifiedEmployeeEmail(existing().employeeEmail)
+      );
+      allow list: if isOwner(userId) || isVerifiedEmployeeEmail(resource.data.employeeEmail);
+
+      allow create: if isSignedIn() &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'employeeId', 'employeeName', 'employeeDepartment',
+                         'dateKey', 'monthKey', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'employeeId', 'employeeEmail', 'employeeName', 'employeeDepartment',
+                         'dateKey', 'monthKey', 'status', 'checkInMinutes', 'checkOutMinutes',
+                         'checkInLatitude', 'checkInLongitude', 'checkInAddress',
+                         'checkInDistanceMeters', 'withinOfficeRadius', 'checkInPhotoBase64',
+                         'checkOutLatitude', 'checkOutLongitude', 'checkOutAddress',
+                         'checkOutDistanceMeters', 'checkOutPhotoBase64', 'markedByRole',
+                         'note', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAttendanceRecord(incoming(), userId) &&
+                       recordId == incoming().dateKey + '_' + incoming().employeeId &&
+                       (
+                         // Tier 1: Workspace Manager creates record for their employee
+                         (isOwner(userId) && exists(/databases/$(database)/documents/users/$(userId)/employees/$(incoming().employeeId))) ||
+                         // Tier 2: Verified Gmail Employee creates their own self-attendance record
+                         (
+                           'employeeEmail' in incoming() &&
+                           isVerifiedEmployeeEmail(incoming().employeeEmail) &&
+                           incoming().markedByRole == 'EMPLOYEE' &&
+                           incoming().status in ['PRESENT', 'LATE', 'HALF_DAY', 'LEAVE'] &&
+                           isLinkedActiveEmployee(userId, incoming().employeeId)
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(recordId) &&
+                       isValidAttendanceRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().employeeId == existing().employeeId &&
+                       incoming().dateKey == existing().dateKey &&
+                       incoming().monthKey == existing().monthKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Tier 1: Manager updates attendance details or quick check-out
+                         (
+                           isOwner(userId) && (
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'employeeEmail', 'employeeName', 'employeeDepartment', 'status',
+                               'checkInMinutes', 'checkOutMinutes',
+                               'checkInLatitude', 'checkInLongitude', 'checkInAddress',
+                               'checkInDistanceMeters', 'withinOfficeRadius', 'checkInPhotoBase64',
+                               'checkOutLatitude', 'checkOutLongitude', 'checkOutAddress',
+                               'checkOutDistanceMeters', 'checkOutPhotoBase64', 'markedByRole',
+                               'note', 'updatedAt'
+                             ]) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'checkOutMinutes', 'checkOutLatitude', 'checkOutLongitude',
+                               'checkOutAddress', 'checkOutDistanceMeters', 'checkOutPhotoBase64',
+                               'updatedAt'
+                             ])
+                           )
+                         ) ||
+                         // Tier 2: Verified Gmail Employee checks out or updates note on their own record
+                         (
+                           isVerifiedEmployeeEmail(existing().employeeEmail) &&
+                           incoming().employeeEmail == existing().employeeEmail &&
+                           isLinkedActiveEmployee(userId, existing().employeeId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'checkOutMinutes', 'checkOutLatitude', 'checkOutLongitude',
+                             'checkOutAddress', 'checkOutDistanceMeters', 'checkOutPhotoBase64',
+                             'note', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(recordId);
+    }
+
+    match /users/{userId}/payroll_records/{payrollId} {
+      allow get: if isValidId(payrollId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(payrollId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'employeeId', 'employeeCode', 'employeeName',
+                         'employeeDepartment', 'monthKey', 'daysInMonth',
+                         'monthlySalary', 'paidDays', 'unpaidDays',
+                         'attendanceEarned', 'overtimeBonus', 'advanceDeduction',
+                         'netPayable', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'employeeId', 'employeeCode', 'employeeName',
+                         'employeeDepartment', 'monthKey', 'periodType', 'periodKey',
+                         'periodDays', 'startDateKey', 'endDateKey', 'daysInMonth',
+                         'monthlySalary', 'paidDays', 'unpaidDays',
+                         'attendanceEarned', 'overtimeBonus', 'advanceDeduction',
+                         'netPayable', 'status', 'paymentMode', 'paidDateKey',
+                         'note', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPayrollRecord(incoming(), userId) &&
+                       (
+                         ('periodKey' in incoming() && incoming().periodKey != null && payrollId == incoming().periodKey + '_' + incoming().employeeId) ||
+                         ((!('periodKey' in incoming()) || incoming().periodKey == null) && payrollId == incoming().monthKey + '_' + incoming().employeeId)
+                       ) &&
+                       exists(/databases/$(database)/documents/users/$(userId)/employees/$(incoming().employeeId));
+
+      allow update: if isOwner(userId) &&
+                       isValidId(payrollId) &&
+                       isValidPayrollRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().employeeId == existing().employeeId &&
+                       incoming().monthKey == existing().monthKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'employeeCode', 'employeeName', 'employeeDepartment',
+                         'periodType', 'periodKey', 'periodDays', 'startDateKey', 'endDateKey',
+                         'daysInMonth', 'monthlySalary', 'paidDays', 'unpaidDays',
+                         'attendanceEarned', 'overtimeBonus', 'advanceDeduction',
+                         'netPayable', 'status', 'paymentMode', 'paidDateKey',
+                         'note', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(payrollId);
+    }
+
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && configId == 'subscription_plans';
+      allow list: if false;
+
+      allow create: if isAppOwner() &&
+                       configId == 'subscription_plans' &&
+                       incoming().keys().hasAll([
+                         'updatedBy', 'merchantName', 'monthlyPrice', 'yearlyPrice',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'updatedBy', 'merchantName', 'monthlyPrice', 'quarterlyPrice',
+                         'yearlyPrice', 'threeYearPrice', 'defaultPaymentLink',
+                         'monthlyPaymentLink', 'quarterlyPaymentLink', 'yearlyPaymentLink',
+                         'threeYearPaymentLink', 'upiId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSubscriptionPlanConfig(incoming());
+
+      allow update: if isAppOwner() &&
+                       configId == 'subscription_plans' &&
+                       isValidSubscriptionPlanConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'updatedBy', 'merchantName', 'monthlyPrice', 'quarterlyPrice',
+                         'yearlyPrice', 'threeYearPrice', 'defaultPaymentLink',
+                         'monthlyPaymentLink', 'quarterlyPaymentLink', 'yearlyPaymentLink',
+                         'threeYearPaymentLink', 'upiId', 'updatedAt'
+                       ]);
+
+      allow delete: if isAppOwner() && configId == 'subscription_plans';
+    }
+
+    match /users/{userId}/subscription_config/{docId} {
+      allow get: if isValidId(docId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(docId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'activePlanTier', 'paymentStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'activePlanTier', 'paymentStatus', 'paymentReference',
+                         'paidAmount', 'activatedDateKey', 'expiresDateKey', 'merchantName',
+                         'monthlyPrice', 'quarterlyPrice', 'yearlyPrice', 'threeYearPrice',
+                         'defaultPaymentLink', 'monthlyPaymentLink', 'quarterlyPaymentLink',
+                         'yearlyPaymentLink', 'threeYearPaymentLink', 'upiId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidWorkspaceSubscription(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(docId) &&
+                       isValidWorkspaceSubscription(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'activePlanTier', 'paymentStatus', 'paymentReference',
+                         'paidAmount', 'activatedDateKey', 'expiresDateKey', 'merchantName',
+                         'monthlyPrice', 'quarterlyPrice', 'yearlyPrice', 'threeYearPrice',
+                         'defaultPaymentLink', 'monthlyPaymentLink', 'quarterlyPaymentLink',
+                         'yearlyPaymentLink', 'threeYearPaymentLink', 'upiId', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+  }
+}

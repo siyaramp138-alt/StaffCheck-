@@ -1,0 +1,719 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "An employee profile managed by the workspace manager, optionally linked to the employee's Gmail ID for self-attendance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Manager UID matching workspace path {userId}"
+        },
+        "employeeCode": {
+          "type": "string",
+          "description": "Short employee identifier code such as EMP-001 (1..24 chars)"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the employee (1..80 chars)"
+        },
+        "role": {
+          "type": "string",
+          "description": "Job title or designation (1..60 chars)"
+        },
+        "department": {
+          "type": "string",
+          "description": "Department name (1..40 chars)"
+        },
+        "shiftStart": {
+          "type": "string",
+          "description": "Scheduled shift start time in HH:mm format (4..10 chars)"
+        },
+        "shiftEnd": {
+          "type": "string",
+          "description": "Scheduled shift end time in HH:mm format (4..10 chars)"
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional lowercase Gmail ID allowing the employee to sign in and mark self-attendance (<= 120 chars)"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional employee phone number (<= 24 chars, omitted when null)"
+        },
+        "monthlySalary": {
+          "type": "number",
+          "description": "Optional 30-day equivalent monthly salary in INR for Admin payroll hisab calculation (0..100000000)"
+        },
+        "salaryBasis": {
+          "type": "string",
+          "enum": ["WEEKLY_7", "BIWEEKLY_15", "MONTHLY_30"],
+          "description": "Optional salary entry basis (7 Days, 15 Days, or 30 Days) used to auto-calculate daily and cycle earnings"
+        },
+        "salaryAmount": {
+          "type": "number",
+          "description": "Optional salary amount entered for the selected salaryBasis in INR (0..100000000)"
+        },
+        "standardDailyHours": {
+          "type": "number",
+          "description": "Optional standard daily working hours threshold (1..24) used to calculate automatic overtime"
+        },
+        "overtimeRateMultiplier": {
+          "type": "number",
+          "description": "Optional overtime hourly pay multiplier (0.5..5.0, e.g. 1.0, 1.5, 2.0)"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the employee is active in daily roll calls and self-attendance"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and update"
+        }
+      },
+      "required": [
+        "userId",
+        "employeeCode",
+        "fullName",
+        "role",
+        "department",
+        "shiftStart",
+        "shiftEnd",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OfficeSettings": {
+      "title": "OfficeSettings",
+      "description": "Workspace office location and geofence configuration owned by the manager.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Manager UID matching workspace path {userId}"
+        },
+        "workspaceName": {
+          "type": "string",
+          "description": "Company or team name (1..60 chars)"
+        },
+        "officeLabel": {
+          "type": "string",
+          "description": "Readable office address or landmark (1..160 chars)"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Office latitude (-90..90)"
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Office longitude (-180..180)"
+        },
+        "radiusMeters": {
+          "type": "integer",
+          "description": "Allowed geofence radius in meters (50..10000)"
+        },
+        "requireWithinRadius": {
+          "type": "boolean",
+          "description": "Whether employee self-attendance requires being inside the configured radius"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "workspaceName",
+        "officeLabel",
+        "latitude",
+        "longitude",
+        "radiusMeters",
+        "requireWithinRadius",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeLink": {
+      "title": "EmployeeLink",
+      "description": "Top-level directory link mapping a verified employee Gmail ID to their manager workspace and office geofence (document ID: managerId_employeeId).",
+      "type": "object",
+      "properties": {
+        "managerId": {
+          "type": "string",
+          "description": "Manager UID who owns this employee link"
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Document ID of the employee in /users/{managerId}/employees"
+        },
+        "employeeEmail": {
+          "type": "string",
+          "description": "Lowercase Gmail address of the employee (3..120 chars)"
+        },
+        "employeeCode": {
+          "type": "string",
+          "description": "Employee code snapshot (1..24 chars)"
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Employee name snapshot (1..80 chars)"
+        },
+        "role": {
+          "type": "string",
+          "description": "Job title snapshot (1..60 chars)"
+        },
+        "department": {
+          "type": "string",
+          "description": "Department snapshot (1..40 chars)"
+        },
+        "shiftStart": {
+          "type": "string",
+          "description": "Shift start snapshot (4..10 chars)"
+        },
+        "shiftEnd": {
+          "type": "string",
+          "description": "Shift end snapshot (4..10 chars)"
+        },
+        "standardDailyHours": {
+          "type": "number",
+          "description": "Optional standard daily working hours snapshot (1..24) for employee portal overtime tracking"
+        },
+        "workspaceName": {
+          "type": "string",
+          "description": "Company or workspace name (1..60 chars)"
+        },
+        "officeLabel": {
+          "type": "string",
+          "description": "Optional office address snapshot (<= 160 chars)"
+        },
+        "officeLatitude": {
+          "type": "number",
+          "description": "Optional office geofence latitude (-90..90)"
+        },
+        "officeLongitude": {
+          "type": "number",
+          "description": "Optional office geofence longitude (-180..180)"
+        },
+        "officeRadiusMeters": {
+          "type": "integer",
+          "description": "Optional office geofence radius in meters (50..10000)"
+        },
+        "requireWithinRadius": {
+          "type": "boolean",
+          "description": "Whether self-attendance requires being within office radius"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the employee link is active"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "managerId",
+        "employeeId",
+        "employeeEmail",
+        "employeeCode",
+        "employeeName",
+        "role",
+        "department",
+        "shiftStart",
+        "shiftEnd",
+        "workspaceName",
+        "requireWithinRadius",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily attendance record for one employee on one calendar date (document ID: dateKey_employeeId), supporting live camera selfie verification and GPS location tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Workspace manager UID matching {userId}"
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Document ID of the employee in /users/{userId}/employees"
+        },
+        "employeeEmail": {
+          "type": "string",
+          "description": "Optional lowercase Gmail of the employee for self-attendance access (<= 120 chars)"
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Denormalized employee name snapshot (1..80 chars)"
+        },
+        "employeeDepartment": {
+          "type": "string",
+          "description": "Denormalized department snapshot (1..40 chars)"
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Calendar date in YYYY-MM-DD format"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Calendar month in YYYY-MM format"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PRESENT", "LATE", "HALF_DAY", "ABSENT", "LEAVE"],
+          "description": "Attendance status for the day"
+        },
+        "checkInMinutes": {
+          "type": "integer",
+          "description": "Optional check-in time in minutes since midnight (0..1439)"
+        },
+        "checkOutMinutes": {
+          "type": "integer",
+          "description": "Optional check-out time in minutes since midnight (0..1439)"
+        },
+        "checkInLatitude": {
+          "type": "number",
+          "description": "Optional GPS latitude at check-in (-90..90)"
+        },
+        "checkInLongitude": {
+          "type": "number",
+          "description": "Optional GPS longitude at check-in (-180..180)"
+        },
+        "checkInAddress": {
+          "type": "string",
+          "description": "Optional reverse-geocoded address at check-in (<= 160 chars)"
+        },
+        "checkInDistanceMeters": {
+          "type": "integer",
+          "description": "Optional distance in meters from office at check-in (0..50000000)"
+        },
+        "withinOfficeRadius": {
+          "type": "boolean",
+          "description": "Optional flag indicating check-in occurred inside office geofence"
+        },
+        "checkInPhotoBase64": {
+          "type": "string",
+          "description": "Optional compressed live camera JPEG thumbnail encoded as Base64 (<= 65000 chars)"
+        },
+        "checkOutLatitude": {
+          "type": "number",
+          "description": "Optional GPS latitude at check-out (-90..90)"
+        },
+        "checkOutLongitude": {
+          "type": "number",
+          "description": "Optional GPS longitude at check-out (-180..180)"
+        },
+        "checkOutAddress": {
+          "type": "string",
+          "description": "Optional reverse-geocoded address at check-out (<= 160 chars)"
+        },
+        "checkOutDistanceMeters": {
+          "type": "integer",
+          "description": "Optional distance in meters from office at check-out (0..50000000)"
+        },
+        "checkOutPhotoBase64": {
+          "type": "string",
+          "description": "Optional compressed check-out live camera thumbnail as Base64 (<= 65000 chars)"
+        },
+        "markedByRole": {
+          "type": "string",
+          "enum": ["MANAGER", "EMPLOYEE"],
+          "description": "Indicates whether attendance was marked by MANAGER or EMPLOYEE self check-in"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional attendance remark or leave reason (<= 240 chars)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and update"
+        }
+      },
+      "required": [
+        "userId",
+        "employeeId",
+        "employeeName",
+        "employeeDepartment",
+        "dateKey",
+        "monthKey",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PayrollRecord": {
+      "title": "PayrollRecord",
+      "description": "Payroll slip for one employee across a Weekly, 15-Day, or Monthly cycle (document ID: periodKey_employeeId) tracking attendance earnings, overtime/bonus, advance/deductions, net payable, and payment settlement.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Workspace manager UID matching {userId}"
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Document ID of the employee in /users/{userId}/employees"
+        },
+        "employeeCode": {
+          "type": "string",
+          "description": "Employee code snapshot (1..24 chars)"
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Employee name snapshot (1..80 chars)"
+        },
+        "employeeDepartment": {
+          "type": "string",
+          "description": "Department snapshot (1..40 chars)"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Reference calendar month in YYYY-MM format"
+        },
+        "periodType": {
+          "type": "string",
+          "enum": ["WEEKLY", "BIWEEKLY_15", "MONTHLY"],
+          "description": "Payroll cycle type (defaults to MONTHLY when omitted)"
+        },
+        "periodKey": {
+          "type": "string",
+          "description": "Unique payroll period identifier (YYYY-MM, YYYY-MM_H1, YYYY-MM_H2, or W_YYYY-MM-DD)"
+        },
+        "periodDays": {
+          "type": "integer",
+          "description": "Total calendar days in this payroll cycle (1..31)"
+        },
+        "startDateKey": {
+          "type": "string",
+          "description": "Cycle start date in YYYY-MM-DD format"
+        },
+        "endDateKey": {
+          "type": "string",
+          "description": "Cycle end date in YYYY-MM-DD format"
+        },
+        "daysInMonth": {
+          "type": "integer",
+          "description": "Calendar days in the reference month used for per-day rate (28..31)"
+        },
+        "monthlySalary": {
+          "type": "number",
+          "description": "Fixed monthly base salary in INR (0..100000000)"
+        },
+        "paidDays": {
+          "type": "number",
+          "description": "Effective paid attendance days within the cycle (0..31)"
+        },
+        "unpaidDays": {
+          "type": "number",
+          "description": "Effective unpaid absent/leave/half days within the cycle (0..31)"
+        },
+        "attendanceEarned": {
+          "type": "number",
+          "description": "Attendance-based earned salary before bonus/advance (0..100000000)"
+        },
+        "overtimeBonus": {
+          "type": "number",
+          "description": "Overtime pay, bonus, or incentives in INR (0..100000000)"
+        },
+        "advanceDeduction": {
+          "type": "number",
+          "description": "Salary advance, loan, or penalty deduction in INR (0..100000000)"
+        },
+        "netPayable": {
+          "type": "number",
+          "description": "Final net payable salary in INR (0..200000000)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "PAID"],
+          "description": "Payroll settlement status"
+        },
+        "paymentMode": {
+          "type": "string",
+          "enum": ["CASH", "UPI", "BANK_TRANSFER", "CHEQUE"],
+          "description": "Optional payment mode used for settlement"
+        },
+        "paidDateKey": {
+          "type": "string",
+          "description": "Optional settlement date in YYYY-MM-DD format"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional payroll remark or UTR reference (<= 240 chars)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "employeeId",
+        "employeeCode",
+        "employeeName",
+        "employeeDepartment",
+        "monthKey",
+        "daysInMonth",
+        "monthlySalary",
+        "paidDays",
+        "unpaidDays",
+        "attendanceEarned",
+        "overtimeBonus",
+        "advanceDeduction",
+        "netPayable",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionPlanConfig": {
+      "title": "SubscriptionPlanConfig",
+      "description": "Global StaffCheck subscription pricing (7-Day Free Demo, 1 Month, 3 Months, 1 Year) and Paytm QR / UPI / HTTPS payment links managed by the app owner.",
+      "type": "object",
+      "properties": {
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the verified app owner who last updated the plan config"
+        },
+        "merchantName": {
+          "type": "string",
+          "description": "Display merchant name for payment links and UPI (1..60 chars)"
+        },
+        "monthlyPrice": {
+          "type": "number",
+          "description": "1 Month subscription plan price in INR (default 500)"
+        },
+        "quarterlyPrice": {
+          "type": "number",
+          "description": "3 Month subscription plan price in INR (default 1500)"
+        },
+        "yearlyPrice": {
+          "type": "number",
+          "description": "1 Year subscription plan price in INR (default 4500)"
+        },
+        "threeYearPrice": {
+          "type": "number",
+          "description": "Optional legacy 3 Year plan price in INR (1..10000000)"
+        },
+        "defaultPaymentLink": {
+          "type": "string",
+          "description": "Optional default HTTPS payment link URL (<= 500 chars)"
+        },
+        "monthlyPaymentLink": {
+          "type": "string",
+          "description": "Optional 1 Month plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "quarterlyPaymentLink": {
+          "type": "string",
+          "description": "Optional 3 Month plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "yearlyPaymentLink": {
+          "type": "string",
+          "description": "Optional 1 Year plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "threeYearPaymentLink": {
+          "type": "string",
+          "description": "Optional legacy 3 Year plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "upiId": {
+          "type": "string",
+          "description": "Merchant UPI ID for QR / 1-tap UPI app checkout (<= 100 chars)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "updatedBy",
+        "merchantName",
+        "monthlyPrice",
+        "yearlyPrice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSubscription": {
+      "title": "WorkspaceSubscription",
+      "description": "Workspace-scoped subscription plan selection (7-Day Free Demo, 1 Month, 3 Months, 1 Year), payment reference tracking, and optional workspace payment link settings owned by the manager.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Manager UID matching workspace path {userId}"
+        },
+        "activePlanTier": {
+          "type": "string",
+          "enum": ["FREE", "DEMO_7D", "MONTHLY_1M", "QUARTERLY_3M", "YEARLY_1Y", "THREE_YEAR_3Y"],
+          "description": "Selected or active subscription plan tier"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["TRIAL", "PENDING_VERIFICATION", "ACTIVE"],
+          "description": "Current plan payment verification status"
+        },
+        "paymentReference": {
+          "type": "string",
+          "description": "Optional UTR / transaction ID entered after completing payment (<= 120 chars)"
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Optional amount paid in INR (0..10000000)"
+        },
+        "activatedDateKey": {
+          "type": "string",
+          "description": "Optional activation date in YYYY-MM-DD format"
+        },
+        "expiresDateKey": {
+          "type": "string",
+          "description": "Optional expiry date in YYYY-MM-DD format"
+        },
+        "merchantName": {
+          "type": "string",
+          "description": "Optional workspace display merchant name (1..60 chars)"
+        },
+        "monthlyPrice": {
+          "type": "number",
+          "description": "Optional custom 1 Month plan price in INR (1..10000000)"
+        },
+        "quarterlyPrice": {
+          "type": "number",
+          "description": "Optional custom 3 Month plan price in INR (1..10000000)"
+        },
+        "yearlyPrice": {
+          "type": "number",
+          "description": "Optional custom 1 Year plan price in INR (1..10000000)"
+        },
+        "threeYearPrice": {
+          "type": "number",
+          "description": "Optional legacy 3 Year plan price in INR (1..10000000)"
+        },
+        "defaultPaymentLink": {
+          "type": "string",
+          "description": "Optional default HTTPS payment link URL (<= 500 chars)"
+        },
+        "monthlyPaymentLink": {
+          "type": "string",
+          "description": "Optional 1 Month plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "quarterlyPaymentLink": {
+          "type": "string",
+          "description": "Optional 3 Month plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "yearlyPaymentLink": {
+          "type": "string",
+          "description": "Optional 1 Year plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "threeYearPaymentLink": {
+          "type": "string",
+          "description": "Optional legacy 3 Year plan HTTPS payment link URL (<= 500 chars)"
+        },
+        "upiId": {
+          "type": "string",
+          "description": "Optional UPI ID for direct UPI checkout (<= 100 chars)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "activePlanTier",
+        "paymentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/employees/{employeeId}": {
+      "schema": {
+        "$ref": "#/entities/Employee"
+      },
+      "description": "Manager-owned employee directory with optional Gmail IDs for employee login."
+    },
+    "/users/{userId}/office_settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/OfficeSettings"
+      },
+      "description": "Manager-owned office location and geofence configuration."
+    },
+    "/users/{userId}/attendance_records/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/AttendanceRecord"
+      },
+      "description": "Daily attendance records accessible by the workspace manager and by the verified employee for their own records."
+    },
+    "/users/{userId}/payroll_records/{payrollId}": {
+      "schema": {
+        "$ref": "#/entities/PayrollRecord"
+      },
+      "description": "Manager-owned monthly payroll slips and payment settlement records per employee."
+    },
+    "/employee_links/{linkId}": {
+      "schema": {
+        "$ref": "#/entities/EmployeeLink"
+      },
+      "description": "Lookup links allowing verified Gmail employees to discover their employer workspace and office geofence."
+    },
+    "/app_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/SubscriptionPlanConfig"
+      },
+      "description": "Global app subscription plan pricing and payment links readable by signed-in users and writable only by the verified app owner."
+    },
+    "/users/{userId}/subscription_config/{docId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceSubscription"
+      },
+      "description": "Manager-owned workspace subscription status, payment reference, and optional payment link configuration."
+    }
+  }
+}

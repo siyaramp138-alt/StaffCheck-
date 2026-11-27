@@ -1,0 +1,6 @@
+{
+  "name": "StaffCheck",
+  "description": "Employee attendance tracking app with daily check-in and check-out, staff directory, leave status, and attendance summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
